@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Receipt - Perfume Factory</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+</head>
+<body>
+  <div class="container">
+    <div class="receipt" id="receipt">
+      <div class="header">
+        <h1>Perfume Factory</h1>
+        <p class="subtitle">Fiscal Receipt</p>
+      </div>
+
+      <div class="info-section" id="receiptInfo">
+        <div class="info-row">
+          <span class="label">Receipt ID:</span>
+          <span class="value" id="receiptId">-</span>
+        </div>
+        <div class="info-row">
+          <span class="label">Date:</span>
+          <span class="value" id="receiptDate">-</span>
+        </div>
+        <div class="info-row">
+          <span class="label">Payment Method:</span>
+          <span class="value" id="paymentMethod">-</span>
+        </div>
+        <div class="info-row">
+          <span class="label">Sale Type:</span>
+          <span class="value" id="saleType">-</span>
+        </div>
+      </div>
+
+      <div class="items-section">
+        <table class="items-table">
+          <thead>
+            <tr>
+              <th>Product</th>
+              <th>Qty</th>
+              <th>Price</th>
+              <th>Total</th>
+            </tr>
+          </thead>
+          <tbody id="itemsTableBody"></tbody>
+        </table>
+      </div>
+
+      <div class="total-section">
+        <div class="total-row">
+          <span class="total-label">TOTAL:</span>
+          <span class="total-value" id="totalAmount">0.00 €</span>
+        </div>
+      </div>
+
+      <div class="footer">
+        <p>Thank you for your purchase!</p>
+        <p class="small">Perfume Factory Ltd. | VAT: 123456789</p>
+      </div>
+    </div>
+
+    <div class="error-message" id="errorMessage" style="display: none;">
+      <h2>Error</h2>
+      <p id="errorText">Receipt data not found.</p>
+    </div>
+
+    <div class="actions" id="actions" style="display: none;">
+      <button class="btn btn-primary" onclick="downloadPDF()">Download PDF</button>
+      <button class="btn btn-secondary" onclick="window.print()">Print</button>
+    </div>
+  </div>
+
+  <script>
+    function decodeReceiptData() {
+      try {
+        const hash = window.location.hash.substring(1);
+        if (!hash) throw new Error('No data in URL');
+
+        const decodedString = atob(hash);
+        const receiptData = JSON.parse(decodedString);
+        return receiptData;
+      } catch (error) {
+        console.error('Error decoding receipt data:', error);
+        return null;
+      }
+    }
+
+    function formatDate(dateString) {
+      const date = new Date(dateString);
+      return date.toLocaleString('en-US', {
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit'
+      });
+    }
+
+    function formatCurrency(amount) {
+      return amount.toFixed(2) + ' €';
+    }
+
+    function displayReceipt(data) {
+      document.getElementById('receiptId').textContent = data.id || '-';
+      document.getElementById('receiptDate').textContent = formatDate(data.createdAt);
+      document.getElementById('paymentMethod').textContent = data.paymentMethod;
+      document.getElementById('saleType').textContent = data.saleType;
+
+      const tableBody = document.getElementById('itemsTableBody');
+      tableBody.innerHTML = '';
+
+      data.items.forEach(item => {
+        const row = document.createElement('tr');
+        row.innerHTML = `
+          <td>${item.perfumeName}</td>
+          <td class="text-center">${item.quantity}</td>
+          <td class="text-right">${formatCurrency(item.unitPrice)}</td>
+          <td class="text-right">${formatCurrency(item.totalPrice)}</td>
+        `;
+        tableBody.appendChild(row);
+      });
+
+      document.getElementById('totalAmount').textContent = formatCurrency(data.totalAmount);
+      document.getElementById('receipt').style.display = 'block';
+      document.getElementById('actions').style.display = 'flex';
+    }
+
+    function showError(message) {
+      document.getElementById('receipt').style.display = 'none';
+      document.getElementById('actions').style.display = 'none';
+      document.getElementById('errorText').textContent = message;
+      document.getElementById('errorMessage').style.display = 'block';
+    }
+
+    function downloadPDF() {
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF();
+
+      const hash = window.location.hash.substring(1);
+      const decodedString = atob(hash);
+      const data = JSON.parse(decodedString);
+
+      doc.setFont('helvetica');
+
+      doc.setFontSize(20);
+      doc.text('Perfume Factory', 105, 20, { align: 'center' });
+
+      doc.setFontSize(14);
+      doc.text('Fiscal Receipt', 105, 30, { align: 'center' });
+
+      doc.setFontSize(10);
+      let y = 45;
+
+      doc.text(`Receipt ID: ${data.id}`, 20, y);
+      y += 7;
+      doc.text(`Date: ${formatDate(data.createdAt)}`, 20, y);
+      y += 7;
+      doc.text(`Payment Method: ${data.paymentMethod}`, 20, y);
+      y += 7;
+      doc.text(`Sale Type: ${data.saleType}`, 20, y);
+      y += 10;
+
+      doc.line(20, y, 190, y);
+      y += 7;
+
+      doc.setFontSize(9);
+      doc.text('Product', 20, y);
+      doc.text('Qty', 120, y);
+      doc.text('Price', 145, y);
+      doc.text('Total', 170, y);
+      y += 5;
+
+      doc.line(20, y, 190, y);
+      y += 7;
+
+      data.items.forEach(item => {
+        doc.text(item.perfumeName, 20, y);
+        doc.text(item.quantity.toString(), 120, y);
+        doc.text(formatCurrency(item.unitPrice), 145, y);
+        doc.text(formatCurrency(item.totalPrice), 170, y);
+        y += 7;
+      });
+
+      y += 3;
+      doc.line(20, y, 190, y);
+      y += 7;
+
+      doc.setFontSize(12);
+      doc.setFont('helvetica', 'bold');
+      doc.text('TOTAL:', 120, y);
+      doc.text(formatCurrency(data.totalAmount), 170, y);
+
+      y += 15;
+      doc.setFontSize(8);
+      doc.setFont('helvetica', 'normal');
+      doc.text('Thank you for your purchase!', 105, y, { align: 'center' });
+      y += 5;
+      doc.text('Perfume Factory Ltd. | VAT: 123456789', 105, y, { align: 'center' });
+
+      doc.save(`receipt-${data.id}.pdf`);
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      const receiptData = decodeReceiptData();
+
+      if (receiptData) {
+        displayReceipt(receiptData);
+      } else {
+        showError('Receipt data not found or invalid.');
+      }
+    });
+  </script>
+</body>
+</html>
